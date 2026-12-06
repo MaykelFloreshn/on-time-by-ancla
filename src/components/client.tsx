@@ -98,17 +98,24 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
   const ref = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // onClose cambia en cada render del padre (p. ej. el reloj de marcación se actualiza cada segundo).
+  // Se guarda en una ref para que el efecto NO se repita: si se repitiera, devolvería el foco al primer
+  // campo cada segundo, cerrando las listas desplegables abiertas e interrumpiendo lo que se escribe.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    if (!open || !mounted) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    ref.current?.querySelector<HTMLElement>("input,select,textarea,button")?.focus();
+    // Foco inicial una sola vez al abrir, en el primer campo (no en el botón de cerrar).
+    const first = ref.current?.querySelector<HTMLElement>("input:not([type=hidden]),select,textarea") ?? ref.current?.querySelector<HTMLElement>("button");
+    first?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [open, onClose]);
+  }, [open, mounted]);
   if (!open || !mounted) return null;
   // Se renderiza en <body> (portal) para que ninguna animación o transform del contenido
   // cambie su posición ni lo deje debajo de la barra superior.
