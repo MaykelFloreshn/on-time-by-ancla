@@ -60,7 +60,7 @@ Los datos de demostración usan la contraseña `Demo12345ontime` para todos los 
 |---|---|
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` / `npm start` | Build y arranque de producción |
-| `npm run start:railway` | Comando de arranque en Railway: migraciones → seed idempotente → servidor |
+| `npm run start:railway` | Alternativa de arranque en un solo paso (migraciones → seed → servidor). En Railway se usa *pre-deploy* + `npm start` |
 | `npm run db:generate` | Genera una nueva migración SQL a partir de `src/db/schema.ts` |
 | `npm run db:migrate` | Aplica migraciones pendientes |
 | `npm run db:seed` | Datos iniciales de producción (idempotente, no crea colaboradores ficticios) |

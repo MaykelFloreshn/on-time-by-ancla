@@ -1,6 +1,7 @@
 "use client";
 import clsx from "clsx";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, AlertTriangle, X, Loader2, Info } from "lucide-react";
 import { buttonClass } from "./ui";
@@ -95,6 +96,8 @@ export function Button({
 // ───────── Modal ─────────
 export function Modal({ open, onClose, title, subtitle, children, footer, size = "md" }: { open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode; size?: "sm" | "md" | "lg" | "xl" }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -106,8 +109,10 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
       document.body.style.overflow = "";
     };
   }, [open, onClose]);
-  if (!open) return null;
-  return (
+  if (!open || !mounted) return null;
+  // Se renderiza en <body> (portal) para que ninguna animación o transform del contenido
+  // cambie su posición ni lo deje debajo de la barra superior.
+  return createPortal(
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-navy/40 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
@@ -133,7 +138,8 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
         <div className="overflow-y-auto px-6 py-5">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-6 py-4">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

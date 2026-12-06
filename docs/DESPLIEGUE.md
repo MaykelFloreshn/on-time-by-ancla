@@ -42,16 +42,18 @@ Ramas: `develop` para integrar, `feature/*` para cambios y `main` para producci�
 2. En el mismo proyecto: **New → Database → PostgreSQL**. Se crea el servicio `Postgres` con su volumen persistente.
 3. Renombra el servicio web a `ontime-web`.
 
-### 2.1 Servicio `ontime-web`
+> **Configuración en el panel, no en archivos.** Railway marcó *Config as Code* como obsoleto y los servicios nuevos ya no pueden usarlo, por eso toda la configuración se hace en **Settings** de cada servicio.
 
-El repositorio incluye `railway.json` con esta configuración:
+### 2.1 Servicio web (`on-time-by-ancla`)
 
-| Ajuste | Valor |
+| Ajuste (Settings) | Valor |
 |---|---|
-| Build | `npm run build` |
-| Start | `npm run start:railway` (aplica migraciones → seed idempotente → `next start`) |
-| Healthcheck | `/api/health` |
-| Reinicio | `ON_FAILURE` (máx. 5) |
+| Source | `MaykelFloreshn/on-time-by-ancla`, rama `main`, *auto deploy* activado |
+| Build | automático (Railpack detecta Node 22 por `.nvmrc`; ejecuta `npm run build`) |
+| **Pre-deploy command** | `npm run db:migrate && npm run db:seed` (si falla, la versión nueva no se publica) |
+| Custom start command | `npm start` |
+| Healthcheck path | `/api/health` |
+| Restart policy | On Failure |
 
 **Variables** (pestaña *Variables*):
 
@@ -65,19 +67,19 @@ El repositorio incluye `railway.json` con esta configuración:
 | `SEED_ADMIN_NAME` | nombre del responsable |
 | `SEED_ADMIN_PASSWORD` | *(opcional; ver 2.3)* |
 | `NODE_ENV` | `production` |
+| `APP_TIMEZONE` | `America/Tegucigalpa` |
 | `SMTP_*` | *(opcional)* |
 
 **Settings → Networking → Generate Domain** o **Custom Domain** (crea el registro CNAME que indica Railway). Railway sirve HTTPS automáticamente y la aplicación envía HSTS en producción.
 
-### 2.2 Servicio `ontime-cron` (automatizaciones)
+### 2.2 Servicio `ontime-automatizaciones` (cron)
 
 Ejecuta alertas de almuerzo, entrada pendiente, jornada sin cerrar, detección de ausencias, marcado de jornadas incompletas y el resumen diario de Gerencia.
 
-1. **New → GitHub Repo** con el mismo repositorio. Renómbralo `ontime-cron`.
-2. **Settings → Config-as-code → Railway Config File:** `/railway.cron.json`
-   (start `npm run cron:tick`, horario `*/5 * * * *`; Railway usa UTC y la lógica usa la zona America/Tegucigalpa).
-3. Variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}` y, si se usa correo, las mismas `SMTP_*`.
-4. No necesita dominio público.
+1. **New Service → GitHub Repo** con el mismo repositorio. Renómbralo `ontime-automatizaciones`.
+2. Settings → **Custom start command:** `npm run cron:tick` · **Cron schedule:** `*/5 * * * *` (Railway usa UTC; la lógica usa America/Tegucigalpa).
+3. Variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `NODE_ENV=production`, `APP_TIMEZONE=America/Tegucigalpa` y, si se usa correo, las mismas `SMTP_*`.
+4. Sin dominio público (servicio no expuesto). En **Cron Runs** se ve cada ejecución y el botón *Run now*.
 
 Cada ejecución termina sola. Todas las automatizaciones son idempotentes, así que una ejecución repetida o retrasada no duplica alertas.
 
@@ -158,8 +160,8 @@ En el servicio **Postgres → Backups**, programa respaldos **diarios, semanales
 
 `ops/backup/` contiene un servicio cron que ejecuta `pg_dump` (formato *custom*, comprimido). Verifica que el archivo se pueda leer, lo sube a un **bucket compatible con S3** fuera de Railway (AWS S3, Cloudflare R2, Backblaze B2 u otro) y aplica la retención configurada.
 
-1. **New → GitHub Repo** con el mismo repositorio. Renómbralo `ontime-backup`.
-2. **Config file:** `/ops/backup/railway.json` (Dockerfile `ops/backup/Dockerfile`; horario `30 8 * * *` = 2:30 a. m. en Tegucigalpa).
+1. **New Service → GitHub Repo** con el mismo repositorio. Renómbralo `ontime-respaldo`.
+2. Variables: agrega `RAILWAY_DOCKERFILE_PATH=ops/backup/Dockerfile` para que use ese Dockerfile. Settings → **Cron schedule:** `30 8 * * *` (2:30 a. m. en Tegucigalpa).
 3. Variables:
 
 | Variable | Valor |
@@ -189,7 +191,7 @@ Para un respaldo manual puntual desde una computadora con PostgreSQL 16: `DATABA
 ## 7. Lista de verificación de salida a producción
 
 - [ ] Repositorio privado creado con protección de rama `main` y CI en verde.
-- [ ] Proyecto de Railway con `ontime-web`, `Postgres`, `ontime-cron` (y `ontime-backup`).
+- [ ] Proyecto de Railway `on-time-by-ancla` con `on-time-by-ancla` (web), `Postgres`, `ontime-automatizaciones` (y `ontime-respaldo`).
 - [ ] Variables configuradas; `CRON_SECRET` aleatorio; ningún secreto en el repositorio.
 - [ ] Dominio con HTTPS activo y `APP_URL` correcto.
 - [ ] Primer ingreso del Superadministrador y cambio de contraseña. `SEED_ADMIN_PASSWORD` eliminada.
@@ -200,3 +202,19 @@ Para un respaldo manual puntual desde una computadora con PostgreSQL 16: `DATABA
 - [ ] Respaldos programados (6.1 y/o 6.2) y una restauración de prueba realizada.
 - [ ] SMTP configurado (opcional) y prueba de "¿Olvidaste tu contraseña?".
 - [ ] Prueba piloto con un departamento antes del lanzamiento general.
+
+
+---
+
+## 8. Estado del despliegue inicial (6 de diciembre de 2026)
+
+| Elemento | Estado |
+|---|---|
+| Repositorio | `MaykelFloreshn/on-time-by-ancla` (rama `main`) |
+| Proyecto Railway | `on-time-by-ancla` (independiente de los demás proyectos) |
+| URL | **https://ontime.anclalatam.com** (también https://on-time-by-ancla-production.up.railway.app) |
+| PostgreSQL | En línea, con volumen persistente; migraciones y datos iniciales aplicados |
+| Automatizaciones | Cada 5 minutos; primera ejecución correcta |
+| Respaldos | Pendiente de habilitar (sección 6) |
+| Correo SMTP | Pendiente (opcional) |
+| Dominio propio | `ontime.anclalatam.com` con HTTPS. DNS en Wix: CNAME `ontime` → `decc5ixt.up.railway.app` y TXT `_railway-verify.ontime` |

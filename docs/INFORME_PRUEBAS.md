@@ -68,5 +68,5 @@ Secuencias inválidas rechazadas por el servidor: salida sin entrada, almuerzo s
 ## Limitaciones conocidas
 
 - **Correo (SMTP):** no se probó el envío real porque no hay cuenta. Sin SMTP la aplicación lo indica y no simula envíos.
-- **Railway y GitHub:** no hubo acceso durante el desarrollo. La configuración (`railway.json`, `railway.cron.json`, `ops/backup`) sigue la documentación oficial de Railway, pero el primer despliegue debe validarse con la lista de `docs/DESPLIEGUE.md`.
+- **Despliegue en Railway (6/12/2026):** build, pre-deploy (migraciones + datos iniciales), healthcheck `/api/health` (`{"status":"ok","db":"ok"}`) y primera ejecución del cron de automatizaciones verificados en producción.
 - **Geolocalización:** se probó a nivel de servidor con coordenadas. La precisión real depende del dispositivo.

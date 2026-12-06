@@ -14,6 +14,13 @@
   .card { @apply rounded-2xl bg-white shadow-card ring-1 ring-black/[0.03]; }
   .label { @apply mb-1.5 block text-[13px] font-medium text-ink; }
   .input { @apply block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-sm text-ink shadow-sm ring-1 ring-inset ring-slate-200 placeholder:text-ink-faint transition focus:ring-2 focus:ring-inset focus:ring-brand-500 disabled:bg-slate-50 disabled:text-ink-soft; }
+  /* Selects con estilo propio (Safari/iOS ignoran parte del estilo nativo) */
+  select.input {
+    @apply appearance-none bg-no-repeat pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23697586' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-size: 1.1rem;
+  }
   .table-base { @apply w-full text-left text-sm; }
   .table-base thead th { @apply whitespace-nowrap border-b border-slate-100 bg-slate-50/70 px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-soft first:rounded-tl-2xl last:rounded-tr-2xl; }
   .table-base tbody td { @apply border-b border-slate-100 px-4 py-3 align-middle; }
