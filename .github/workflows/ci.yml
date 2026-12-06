@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ontime
+          POSTGRES_PASSWORD: ontime_ci
+          POSTGRES_DB: ontime_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ontime" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://ontime:ontime_ci@localhost:5432/ontime_test
+      DATABASE_URL: postgresql://ontime:ontime_ci@localhost:5432/ontime_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Tipos
+        run: npm run typecheck
+      - name: Pruebas de integración (motor, solicitudes, seguridad de datos)
+        run: npm test
+      - name: Build de producción
+        run: npm run build
+      - name: Pruebas E2E HTTP
+        run: |
+          createdb() { PGPASSWORD=ontime_ci psql -h localhost -U ontime -d ontime_test -c "DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;"; }
+          createdb
+          npx tsx scripts/migrate.ts
+          SEED_ADMIN_PASSWORD=E2eAdmin12345 npx tsx scripts/seed.ts
+          INSECURE_COOKIES=true CRON_SECRET=ci-cron-secret-1234567890 npx next start -p 3200 &
+          npx wait-on -t 60000 http://localhost:3200/api/health
+          E2E_BASE=http://localhost:3200 npx tsx tests/e2e/run.ts
