@@ -13,6 +13,7 @@ import { db, type Tx } from "@/db";
 import {
   attendanceDays,
   attendanceEvents,
+  correctionRequests,
   breakRecords,
   employees,
   externalActivities,
@@ -715,4 +716,61 @@ export async function getTodayStatus(employeeId: string, now: Date) {
     activeBreak: brs.find((b) => !b.endAt) ?? null,
     external: ext ?? null,
   };
+}
+
+/**
+ * Elimina una jornada completa (solo Superadministrador). Pensado para pruebas o registros creados por error.
+ * Antes de borrar, guarda en la auditoría una copia íntegra de todo lo eliminado, el motivo, el usuario y la fecha.
+ */
+export async function deleteAttendanceDay(input: { dayId: string; actorUserId: string; reason: string; meta?: RequestMeta }) {
+  const reason = input.reason?.trim() ?? "";
+  if (reason.length < 10) throw badRequest("Justifica la eliminación (mínimo 10 caracteres).");
+  return db.transaction(async (tx) => {
+    const [day] = await tx.select().from(attendanceDays).where(eq(attendanceDays.id, input.dayId));
+    if (!day) throw notFound("Jornada no encontrada");
+    await lockEmployee(tx, day.employeeId).catch((e) => {
+      // Un colaborador inactivo también puede tener jornadas de prueba que limpiar.
+      if (!(e instanceof AppError && e.code === "EMPLOYEE_INACTIVE")) throw e;
+    });
+    const [emp] = await tx.select({ fullName: employees.fullName, code: employees.employeeCode }).from(employees).where(eq(employees.id, day.employeeId));
+    const events = await tx.select().from(attendanceEvents).where(eq(attendanceEvents.attendanceDayId, day.id));
+    const lunches = await tx.select().from(lunchRecords).where(eq(lunchRecords.attendanceDayId, day.id));
+    const breaks = await tx.select().from(breakRecords).where(eq(breakRecords.attendanceDayId, day.id));
+    const ext = await tx.select().from(externalActivities).where(eq(externalActivities.attendanceDayId, day.id));
+    const incs = await tx.select().from(incidents).where(eq(incidents.attendanceDayId, day.id));
+    const corrs = await tx.select().from(correctionRequests).where(eq(correctionRequests.attendanceDayId, day.id));
+
+    // Copia íntegra ANTES de borrar (las fechas se guardan en ISO).
+    await audit(
+      {
+        actorUserId: input.actorUserId,
+        action: "ATTENDANCE_DAY_DELETE",
+        entity: "attendance_day",
+        entityId: day.id,
+        before: {
+          employee: emp ? `${emp.fullName} (${emp.code})` : day.employeeId,
+          day,
+          events,
+          lunches,
+          breaks,
+          externalActivity: ext[0] ?? null,
+          incidents: incs,
+          correctionRequests: corrs,
+        },
+        after: { deleted: true, reason, workDate: day.workDate, events: events.length },
+        meta: input.meta,
+      },
+      tx,
+    );
+
+    // Orden de borrado respetando llaves foráneas.
+    await tx.delete(lunchRecords).where(eq(lunchRecords.attendanceDayId, day.id));
+    await tx.delete(breakRecords).where(eq(breakRecords.attendanceDayId, day.id));
+    await tx.delete(correctionRequests).where(eq(correctionRequests.attendanceDayId, day.id));
+    await tx.delete(incidents).where(eq(incidents.attendanceDayId, day.id));
+    await tx.delete(externalActivities).where(eq(externalActivities.attendanceDayId, day.id));
+    await tx.delete(attendanceEvents).where(eq(attendanceEvents.attendanceDayId, day.id));
+    await tx.delete(attendanceDays).where(eq(attendanceDays.id, day.id));
+    return { workDate: day.workDate, events: events.length, employee: emp?.fullName ?? null };
+  });
 }

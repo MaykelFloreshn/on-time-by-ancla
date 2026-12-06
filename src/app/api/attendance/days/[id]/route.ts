@@ -12,5 +12,5 @@ export const GET = api(async (_req, ctx: { params: Promise<{ id: string }> }) =>
   const d = await dayDetail(id);
   if (!d) throw notFound("Jornada no encontrada");
   await assertEmployeeAccess(u, d.day.employeeId);
-  return { ...d, canCorrect: u.permissions.has("attendance.correct") && d.day.employeeId !== u.employee?.id, isOwn: d.day.employeeId === u.employee?.id };
+  return { ...d, canCorrect: u.permissions.has("attendance.correct") && d.day.employeeId !== u.employee?.id, isOwn: d.day.employeeId === u.employee?.id, canDelete: u.permissions.has("attendance.delete") };
 });

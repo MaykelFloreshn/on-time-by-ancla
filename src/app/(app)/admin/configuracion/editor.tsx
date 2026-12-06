@@ -129,7 +129,7 @@ export function SettingsEditor({ data }: { data: Data }) {
                 <tr key={p.key}>
                   <td><div className="text-[13px] font-medium">{p.description}</div><div className="font-mono text-[11px] text-ink-faint">{p.key}</div></td>
                   {data.matrix.map((r) => {
-                    const locked = r.key === "SUPERADMIN" || p.key === "users.assign_privileged_roles" || p.key === "settings.manage";
+                    const locked = r.key === "SUPERADMIN" || ["users.assign_privileged_roles", "settings.manage", "attendance.delete"].includes(p.key);
                     const on = r.perms.includes(p.key);
                     return (
                       <td key={r.key} className="text-center">

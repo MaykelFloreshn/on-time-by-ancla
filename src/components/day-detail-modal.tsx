@@ -1,7 +1,7 @@
 "use client";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
-import { PencilLine, Plus, Ban, Send, MapPin, MapPinOff, Loader2, History } from "lucide-react";
+import { PencilLine, Plus, Ban, Send, MapPin, MapPinOff, Loader2, History, Trash2, AlertTriangle } from "lucide-react";
 import { apiFetch, Button, Modal, useAction } from "./client";
 import { EVENT_LABEL } from "./punch-module";
 
@@ -17,6 +17,7 @@ type Detail = {
   corrections: { id: string; eventType: string; requestedAt: string; status: string; reason: string }[];
   canCorrect: boolean;
   isOwn: boolean;
+  canDelete?: boolean;
 };
 
 const TZ = "America/Tegucigalpa";
@@ -34,6 +35,7 @@ export function DayDetailModal({ dayId, onClose, onChanged }: { dayId: string | 
   const [err, setErr] = useState<string | null>(null);
   const [form, setForm] = useState<null | { mode: "ADD" | "REPLACE" | "VOID" | "REQUEST"; type: keyof typeof EVENT_LABEL; targetEventId?: string; time: string; reason: string }>(null);
   const { run, loading } = useAction();
+  const [del, setDel] = useState<null | { reason: string; confirm: string }>(null);
 
   const load = useCallback(async () => {
     if (!dayId) return;
@@ -47,6 +49,7 @@ export function DayDetailModal({ dayId, onClose, onChanged }: { dayId: string | 
   useEffect(() => {
     setD(null);
     setForm(null);
+    setDel(null);
     load();
   }, [load]);
 
@@ -112,7 +115,7 @@ export function DayDetailModal({ dayId, onClose, onChanged }: { dayId: string | 
             <ul className="divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-100">
               {d.events.map((e) => (
                 <li key={e.id} className={clsx("flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm", e.voidedAt && "bg-rose-50/40")}>
-                  <span className={clsx("w-16 font-semibold tabular-nums", e.voidedAt && "text-ink-faint line-through")}>{t(e.occurredAt)}</span>
+                  <span className={clsx("w-[76px] whitespace-nowrap font-semibold tabular-nums", e.voidedAt && "text-ink-faint line-through")}>{t(e.occurredAt)}</span>
                   <span className={clsx("min-w-0 flex-1", e.voidedAt && "text-ink-faint line-through")}>{EVENT_LABEL[e.type]}</span>
                   {e.geofenceResult !== "NOT_REQUIRED" && (
                     <span className={clsx("inline-flex items-center gap-1 text-xs", e.geofenceResult === "INSIDE" ? "text-emerald-600" : "text-amber-600")}>
@@ -129,8 +132,8 @@ export function DayDetailModal({ dayId, onClose, onChanged }: { dayId: string | 
                   {d.isOwn && !e.voidedAt && !form && (
                     <button className="ml-auto rounded-lg px-2 py-1 text-xs font-medium text-brand hover:bg-brand-50" onClick={() => setForm({ mode: "REQUEST", type: e.type, targetEventId: e.id, time: hhmm(e.occurredAt), reason: "" })}>Corregir</button>
                   )}
-                  {e.voidedAt && <div className="w-full pl-[76px] text-xs text-rose-600">Anulado por {e.voidedBy}: {e.voidReason} · el registro original se conserva</div>}
-                  {e.source === "ADMIN_CORRECTION" && e.notes && <div className="w-full pl-[76px] text-xs text-ink-soft">{e.notes}</div>}
+                  {e.voidedAt && <div className="w-full pl-[88px] text-xs text-rose-600">Anulado por {e.voidedBy}: {e.voidReason} · el registro original se conserva</div>}
+                  {e.source === "ADMIN_CORRECTION" && e.notes && <div className="w-full pl-[88px] text-xs text-ink-soft">{e.notes}</div>}
                 </li>
               ))}
               {!d.events.length && <li className="px-4 py-6 text-center text-sm text-ink-soft">Sin movimientos vigentes</li>}
@@ -187,6 +190,34 @@ export function DayDetailModal({ dayId, onClose, onChanged }: { dayId: string | 
               <p className="mt-1 text-ink-soft">{d.external.description}</p>
             </div>
           )}
+          {d.canDelete && !form && !del && (
+            <div className="flex justify-end border-t border-slate-100 pt-4">
+              <Button size="sm" variant="ghost" icon={Trash2} className="text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={() => setDel({ reason: "", confirm: "" })}>
+                Eliminar jornada
+              </Button>
+            </div>
+          )}
+          {del && (
+            <div className="rounded-2xl bg-rose-50 p-4 ring-1 ring-rose-100">
+              <div className="flex items-start gap-2 text-sm font-semibold text-rose-800"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> Eliminar definitivamente esta jornada</div>
+              <p className="mt-1 text-xs text-rose-800/80">
+                Se borrarán la jornada del {d.day.workDate} de {d.employeeName}, sus {d.events.length} movimiento(s), almuerzos, salidas e incidencias. Se guardará una copia completa en Auditoría con tu usuario, la fecha y el motivo. Esta acción no se puede deshacer.
+              </p>
+              <label className="mt-3 block"><span className="label">Motivo de la eliminación (obligatorio, mínimo 10 caracteres)</span><textarea className="input min-h-[70px]" value={del.reason} onChange={(e) => setDel({ ...del, reason: e.target.value })} maxLength={500} placeholder="Ej.: Marcación de prueba durante la configuración del sistema" /></label>
+              <label className="mt-3 block"><span className="label">Escribe ELIMINAR para confirmar</span><input className="input" value={del.confirm} onChange={(e) => setDel({ ...del, confirm: e.target.value })} /></label>
+              <div className="mt-3 flex justify-end gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setDel(null)}>Cancelar</Button>
+                <Button size="sm" variant="danger" icon={Trash2} loading={loading} disabled={del.reason.trim().length < 10 || del.confirm.trim().toUpperCase() !== "ELIMINAR"}
+                  onClick={async () => {
+                    const ok = await run(() => apiFetch("/api/admin/attendance/delete", { body: { dayId: d.day.id, reason: del.reason } }), "Jornada eliminada y registrada en Auditoría");
+                    if (ok !== undefined) { setDel(null); onChanged?.(); onClose(); }
+                  }}>
+                  Eliminar definitivamente
+                </Button>
+              </div>
+            </div>
+          )}
+
           {d.corrections.length > 0 && (
             <div>
               <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><History className="h-4 w-4" /> Solicitudes de corrección</h4>

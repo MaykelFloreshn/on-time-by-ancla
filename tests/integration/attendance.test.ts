@@ -382,3 +382,39 @@ describe("Motor de asistencia — escenarios obligatorios", () => {
     expect((await dayOf(emp.id, MON)).status).toBe("CLOSED");
   });
 });
+
+describe("Eliminación de jornadas (Superadministrador)", () => {
+  it("Elimina la jornada completa con motivo y deja copia íntegra en auditoría", async () => {
+    const admin = await makeEmployee({ role: "SUPERADMIN" });
+    const { emp, user } = await makeEmployee();
+    await punch({ employeeId: emp.id, actorUserId: user.id, type: "CLOCK_IN", now: at("2026-11-30", "08:30") });
+    await punch({ employeeId: emp.id, actorUserId: user.id, type: "LUNCH_START", now: at("2026-11-30", "12:00") });
+    await punch({ employeeId: emp.id, actorUserId: user.id, type: "LUNCH_END", now: at("2026-11-30", "13:20") });
+    await punch({ employeeId: emp.id, actorUserId: user.id, type: "CLOCK_OUT", now: at("2026-11-30", "17:00") });
+    const d = await dayOf(emp.id, "2026-11-30");
+    expect((await incidentsOf(emp.id)).length).toBeGreaterThan(0);
+
+    const { deleteAttendanceDay } = await import("@/lib/attendance/engine");
+    await expect(deleteAttendanceDay({ dayId: d.id, actorUserId: admin.user.id, reason: "corto" })).rejects.toThrow(/mínimo 10/);
+    const r = await deleteAttendanceDay({ dayId: d.id, actorUserId: admin.user.id, reason: "Marcación de prueba durante la configuración" });
+    expect(r.events).toBe(4);
+    expect(await dayOf(emp.id, "2026-11-30")).toBeUndefined();
+    expect(await db.select().from(s.attendanceEvents).where(eq(s.attendanceEvents.employeeId, emp.id))).toHaveLength(0);
+    expect((await incidentsOf(emp.id)).filter((i) => i.attendanceDayId === d.id)).toHaveLength(0);
+    const [log] = await db.select().from(s.auditLogs).where(and(eq(s.auditLogs.action, "ATTENDANCE_DAY_DELETE"), eq(s.auditLogs.entityId, d.id)));
+    expect(log.actorUserId).toBe(admin.user.id);
+    expect(JSON.stringify(log.after)).toContain("Marcación de prueba");
+    expect((log.before as { events: unknown[] }).events).toHaveLength(4);
+    // Puede volver a marcar ese día tras eliminar la prueba
+    await punch({ employeeId: emp.id, actorUserId: user.id, type: "CLOCK_IN", now: at("2026-11-30", "08:00") });
+    expect((await dayOf(emp.id, "2026-11-30")).lateMinutes).toBe(0);
+  });
+
+  it("Solo el Superadministrador tiene el permiso de eliminar", async () => {
+    for (const role of ["GERENCIA", "RRHH", "SUPERVISOR", "COLABORADOR"] as const) {
+      const u = await (await makeEmployee({ role })).session();
+      expect(u.permissions.has("attendance.delete")).toBe(false);
+    }
+    expect((await (await makeEmployee({ role: "SUPERADMIN" })).session()).permissions.has("attendance.delete")).toBe(true);
+  });
+});

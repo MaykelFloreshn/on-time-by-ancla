@@ -6,7 +6,7 @@ import { api, parseBody } from "@/lib/api";
 import { requirePermission } from "@/lib/auth";
 import { logChange } from "@/lib/crud";
 import { badRequest } from "@/lib/errors";
-import { PERMISSIONS } from "@/lib/permissions";
+import { PERMISSIONS, SUPERADMIN_ONLY, type PermissionKey } from "@/lib/permissions";
 
 const Body = z.object({ roleKey: z.string(), permission: z.string(), granted: z.boolean() });
 
@@ -16,7 +16,7 @@ export const PATCH = api(async (req) => {
   const b = await parseBody(req, Body);
   if (b.roleKey === "SUPERADMIN") throw badRequest("Los permisos del Superadministrador no se pueden modificar");
   if (!(b.permission in PERMISSIONS)) throw badRequest("Permiso inválido");
-  if (b.permission === "users.assign_privileged_roles" || b.permission === "settings.manage") throw badRequest("Este permiso es exclusivo del Superadministrador");
+  if (SUPERADMIN_ONLY.includes(b.permission as PermissionKey)) throw badRequest("Este permiso es exclusivo del Superadministrador");
   const [role] = await db.select().from(roles).where(eq(roles.key, b.roleKey));
   const [perm] = await db.select().from(permissions).where(eq(permissions.key, b.permission));
   if (!role || !perm) throw badRequest("Rol o permiso no encontrado");

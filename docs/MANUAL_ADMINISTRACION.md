@@ -82,6 +82,10 @@ Desde cualquier jornada (historial del colaborador, incidencias o asistencia en 
 
 El motivo es **obligatorio**. El registro original **nunca se borra**: queda tachado como *anulado*, con tu usuario, la fecha y el motivo. La corrección queda marcada como *Corregido por …*. Todo queda en Auditoría. El sistema rechaza correcciones que produzcan una secuencia imposible, como un regreso de almuerzo sin inicio. Al recalcular, las incidencias que dejen de aplicar se resuelven solas y las jornadas incompletas que queden completas se cierran.
 
+### Eliminar una jornada (solo Superadministrador)
+
+Para registros de **prueba** o creados por error, el Superadministrador puede eliminar una jornada completa: ábrela → **Eliminar jornada** → escribe el **motivo** (mínimo 10 caracteres) y la palabra **ELIMINAR** para confirmar. Se borran sus movimientos, almuerzos, salidas e incidencias, y en **Auditoría** queda la acción *Jornada eliminada* con una copia íntegra de todo lo borrado, el usuario, la fecha y el motivo. Para errores en jornadas reales, usa la **corrección** (que conserva el original), no la eliminación. Este permiso no puede otorgarse a otros roles.
+
 ## 8. Incidencias
 
 Tipos: tardanza, salida anticipada, almuerzo excedido, sin regreso de almuerzo, sin regreso de salida, jornada sin cerrar, ausencia, ubicación no verificada y salida no autorizada.

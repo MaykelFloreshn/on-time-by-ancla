@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Auditoría" };
 const LABEL: Record<string, string> = {
   LOGIN: "Inicio de sesión", LOGIN_FAILED: "Intento fallido", LOGIN_BLOCKED: "Acceso bloqueado", ACCOUNT_AUTO_LOCKED: "Bloqueo automático", LOGOUT: "Cierre de sesión", PUNCH: "Marcación",
-  ATTENDANCE_CORRECTION: "Corrección de marcación", DAY_FLAGGED_INCOMPLETE: "Jornada marcada incompleta", PASSWORD_CHANGE: "Cambio de contraseña", PASSWORD_ADMIN_RESET: "Restablecimiento administrativo",
+  ATTENDANCE_CORRECTION: "Corrección de marcación", ATTENDANCE_DAY_DELETE: "Jornada eliminada", DAY_FLAGGED_INCOMPLETE: "Jornada marcada incompleta", PASSWORD_CHANGE: "Cambio de contraseña", PASSWORD_ADMIN_RESET: "Restablecimiento administrativo",
   PASSWORD_RESET: "Recuperación de contraseña", EMPLOYEE_CREATE: "Alta de colaborador", EMPLOYEE_UPDATE: "Edición de colaborador", SETTINGS_UPDATE: "Cambio de configuración", REQUEST_CREATE: "Solicitud creada",
   REQUEST_APPROVE: "Solicitud aprobada", REQUEST_REJECT: "Solicitud rechazada", CORRECTION_APPROVE: "Corrección aprobada", LUNCH_AUTHORIZE: "Autorización de almuerzo", REPORT_EXPORT: "Exportación de reporte",
 };

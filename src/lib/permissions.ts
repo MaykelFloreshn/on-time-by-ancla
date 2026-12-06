@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   "attendance.view_live": "Ver asistencia en vivo (según alcance)",
   "attendance.view_all": "Ver asistencia de toda la organización",
   "attendance.correct": "Corregir marcaciones y aprobar correcciones",
+  "attendance.delete": "Eliminar jornadas de asistencia con justificación (solo Superadministrador)",
   "breaks.review": "Revisar salidas temporales del equipo",
   "lunch.authorize": "Autorizar excesos de almuerzo",
   "employees.view": "Ver colaboradores (según alcance)",
@@ -106,6 +107,9 @@ export const ROLE_DEFINITIONS: Record<RoleKey, { name: string; description: stri
     permissions: [...BASE],
   },
 };
+
+/** Permisos que solo puede tener el Superadministrador (no se pueden otorgar a otros roles). */
+export const SUPERADMIN_ONLY: PermissionKey[] = ["settings.manage", "users.assign_privileged_roles", "attendance.delete"];
 
 /** Roles que solo SUPERADMIN (users.assign_privileged_roles) puede asignar. */
 export const PRIVILEGED_ROLES: RoleKey[] = ["SUPERADMIN", "GERENCIA", "RRHH"];
